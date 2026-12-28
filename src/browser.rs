@@ -5,6 +5,7 @@ use crate::http::Net;
 use crate::patterns::{Matcher, is_credential_hint};
 use crate::portal::{Block, CAPTCHA_SELECTOR};
 use anyhow::{Context, Result, anyhow, bail};
+use chromiumoxide::browser::BrowserConfigBuilder;
 use chromiumoxide::{Browser, BrowserConfig, Page};
 use futures::StreamExt;
 use serde::Deserialize;
@@ -145,6 +146,22 @@ pub fn find_executable(cfg: &Config) -> Option<PathBuf> {
     list.into_iter().find(|p| p.is_file())
 }
 
+fn builder(exe: &Path, profile: &Path, headless: bool) -> BrowserConfigBuilder {
+    let b = BrowserConfig::builder()
+        .chrome_executable(exe)
+        .user_data_dir(profile)
+        .request_timeout(Duration::from_secs(15))
+        // chromiumoxide сам добавляет "--" к имени флага.
+        .arg("no-proxy-server")
+        // Портал перехватывает только http, а Chrome иначе блокирует такую страницу.
+        .disable_https_first();
+    if headless {
+        b.new_headless_mode()
+    } else {
+        b.with_head()
+    }
+}
+
 pub async fn run(cfg: &Config, net: &Net, m: &Matcher) -> Result<Outcome> {
     let exe = find_executable(cfg).context("не найден Chrome, Edge или Chromium")?;
     info!("запускаю браузер {}", exe.display());
@@ -157,18 +174,9 @@ pub async fn run(cfg: &Config, net: &Net, m: &Matcher) -> Result<Outcome> {
     let profile =
         std::env::temp_dir().join(format!("captive-auto-{}-{nanos}-{run}", std::process::id()));
 
-    let mut b = BrowserConfig::builder()
-        .chrome_executable(exe)
-        .user_data_dir(&profile)
-        .request_timeout(Duration::from_secs(15))
-        .arg("--no-proxy-server")
-        .arg("--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable");
-    b = if cfg.browser.headless {
-        b.new_headless_mode()
-    } else {
-        b.with_head()
-    };
-    let conf = b.build().map_err(|e| anyhow!(e))?;
+    let conf = builder(&exe, &profile, cfg.browser.headless)
+        .build()
+        .map_err(|e| anyhow!(e))?;
 
     let (mut browser, mut handler) = Browser::launch(conf).await?;
     let events = tokio::spawn(async move { while handler.next().await.is_some() {} });
@@ -352,5 +360,52 @@ mod tests {
             Some(Block::Credentials)
         );
         assert_eq!(snap(vec![item("text", "Search")]).block(), None);
+    }
+
+    /// Chrome не применяет режим «сначала HTTPS» к localhost, поэтому нужен обычный домен.
+    #[tokio::test]
+    async fn plain_http_portal_opens_on_public_hostname() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            loop {
+                let (mut s, _) = listener.accept().await.unwrap();
+                tokio::spawn(async move {
+                    let mut buf = [0; 4096];
+                    let n = s.read(&mut buf).await.unwrap_or(0);
+                    if buf[..n].starts_with(b"GET ") {
+                        let _ = s
+                            .write_all(
+                                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\
+                                  Content-Length: 6\r\nConnection: close\r\n\r\nportal",
+                            )
+                            .await;
+                    }
+                });
+            }
+        });
+        let cfg: Config = toml::from_str("whitelist = []").unwrap();
+        let exe = find_executable(&cfg).expect("для теста нужен Chrome или Edge");
+        let profile =
+            std::env::temp_dir().join(format!("captive-auto-http-test-{}", std::process::id()));
+        let rules = format!("MAP portal.example.com 127.0.0.1:{port}");
+        let conf = builder(&exe, &profile, true)
+            .arg(("host-resolver-rules", rules.as_str()))
+            .build()
+            .unwrap();
+        let (mut browser, mut handler) = Browser::launch(conf).await.unwrap();
+        let events = tokio::spawn(async move { while handler.next().await.is_some() {} });
+        let page = browser.new_page("about:blank").await.unwrap();
+        let opened = page
+            .goto("http://portal.example.com/")
+            .await
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+        let _ = browser.close().await;
+        let _ = browser.wait().await;
+        events.abort();
+        let _ = std::fs::remove_dir_all(&profile);
+        assert_eq!(opened, Ok(()));
     }
 }
