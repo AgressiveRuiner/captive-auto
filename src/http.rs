@@ -1,8 +1,10 @@
 //! Режим 1: без браузера.
 
 use crate::config::Config;
+use crate::i18n::tr;
 use crate::patterns::Matcher;
 use crate::portal::{self, Block, Step, Submission};
+use crate::trf;
 use anyhow::{Context, Result, bail};
 use reqwest::header::{CACHE_CONTROL, CONTENT_TYPE, LOCATION, REFERER};
 use reqwest::{Client, Response, StatusCode, redirect};
@@ -65,7 +67,14 @@ impl Net {
     pub fn new(cfg: &Config) -> Result<Self> {
         let probe_url = Url::parse(&cfg.probe_url).context("probe_url")?;
         if probe_url.scheme() != "http" {
-            bail!("probe_url должен начинаться с http://: https портал перехватить не может");
+            bail!(
+                "{}",
+                tr(
+                    "probe_url must start with http://: a portal cannot intercept https",
+                    "probe_url должен начинаться с http://: https портал перехватить не может",
+                    "probe_url trebuie să înceapă cu http://: portalul nu poate intercepta https"
+                )
+            );
         }
         let client = Client::builder()
             .redirect(redirect::Policy::none())
@@ -113,7 +122,14 @@ impl Net {
             return Ok(Probe::Online);
         }
         if status.is_server_error() && status != StatusCode::NETWORK_AUTHENTICATION_REQUIRED {
-            bail!("сервер проверки ответил {status}");
+            bail!(
+                "{}",
+                trf!(
+                    "the check server answered {status}",
+                    "сервер проверки ответил {status}",
+                    "serverul de verificare a răspuns {status}"
+                )
+            );
         }
         Ok(Probe::Captive(self.follow(r).await?))
     }
@@ -123,10 +139,24 @@ impl Net {
         for _ in 0..MAX_REDIRECTS {
             let url = r.url().clone();
             let next = if r.status().is_redirection() {
-                let loc = r.headers().get(LOCATION).context("редирект без Location")?;
+                let loc = r.headers().get(LOCATION).with_context(|| {
+                    tr(
+                        "redirect without Location",
+                        "редирект без Location",
+                        "redirecționare fără Location",
+                    )
+                })?;
                 let u = url.join(&String::from_utf8_lossy(loc.as_bytes()))?;
                 if !matches!(u.scheme(), "http" | "https") {
-                    bail!("редирект на неподдерживаемую схему {}", u.scheme());
+                    bail!(
+                        "{}",
+                        trf!(
+                            "redirect to an unsupported scheme {}",
+                            "редирект на неподдерживаемую схему {}",
+                            "redirecționare către o schemă neacceptată {}",
+                            u.scheme()
+                        )
+                    );
                 }
                 u
             } else {
@@ -138,7 +168,14 @@ impl Net {
             };
             r = self.get(next).await?;
         }
-        bail!("слишком много редиректов")
+        bail!(
+            "{}",
+            tr(
+                "too many redirects",
+                "слишком много редиректов",
+                "prea multe redirecționări"
+            )
+        )
     }
 
     async fn submit(&self, from: &Url, s: &Submission) -> Result<Page> {
@@ -170,11 +207,26 @@ impl Net {
                 Step::NeedsBrowser(why) => return Fast::NeedsBrowser(why.into()),
                 Step::Submit(s) => {
                     if !seen.insert(s.clone()) {
-                        return Fast::NeedsBrowser("портал снова показал ту же форму".into());
+                        return Fast::NeedsBrowser(
+                            tr(
+                                "the portal showed the same form again",
+                                "портал снова показал ту же форму",
+                                "portalul a afișat din nou același formular",
+                            )
+                            .into(),
+                        );
                     }
                     let names: Vec<_> = s.fields.iter().map(|(n, _)| n.as_str()).collect();
                     let method = if s.post { "POST" } else { "GET" };
-                    info!("{method} {} поля: {names:?}", safe(&s.action));
+                    info!(
+                        "{}",
+                        trf!(
+                            "{method} {} fields: {names:?}",
+                            "{method} {} поля: {names:?}",
+                            "{method} {} câmpuri: {names:?}",
+                            safe(&s.action)
+                        )
+                    );
                     self.submit(&page.url, &s).await
                 }
                 Step::Follow(u) => {
@@ -184,9 +236,24 @@ impl Net {
                         fields: vec![],
                     };
                     if !seen.insert(s) {
-                        return Fast::NeedsBrowser("портал снова показал ту же ссылку".into());
+                        return Fast::NeedsBrowser(
+                            tr(
+                                "the portal showed the same link again",
+                                "портал снова показал ту же ссылку",
+                                "portalul a afișat din nou același link",
+                            )
+                            .into(),
+                        );
                     }
-                    info!("переход по ссылке {}", safe(&u));
+                    info!(
+                        "{}",
+                        trf!(
+                            "following the link {}",
+                            "переход по ссылке {}",
+                            "urmez linkul {}",
+                            safe(&u)
+                        )
+                    );
                     match self.get(u).await {
                         Ok(r) => self.follow(r).await,
                         Err(e) => Err(e),
@@ -200,12 +267,26 @@ impl Net {
             match next {
                 Ok(p) => page = p,
                 Err(e) => {
-                    warn!("шаг не удался: {e:#}");
-                    return Fast::NeedsBrowser("запрос к порталу не удался".into());
+                    warn!(
+                        "{}",
+                        trf!(
+                            "step failed: {e:#}",
+                            "шаг не удался: {e:#}",
+                            "pasul a eșuat: {e:#}"
+                        )
+                    );
+                    return Fast::NeedsBrowser(
+                        tr(
+                            "the request to the portal failed",
+                            "запрос к порталу не удался",
+                            "cererea către portal a eșuat",
+                        )
+                        .into(),
+                    );
                 }
             }
         }
-        Fast::NeedsBrowser("превышено число шагов".into())
+        Fast::NeedsBrowser(tr("too many steps", "превышено число шагов", "prea mulți pași").into())
     }
 }
 
@@ -220,7 +301,14 @@ async fn read(mut r: Response) -> Result<String> {
     while let Some(chunk) = r.chunk().await.map_err(reqwest::Error::without_url)? {
         body.extend_from_slice(&chunk);
         if body.len() > MAX_BODY {
-            bail!("страница портала больше 2 МБ");
+            bail!(
+                "{}",
+                tr(
+                    "the portal page is larger than 2 MB",
+                    "страница портала больше 2 МБ",
+                    "pagina portalului depășește 2 MB"
+                )
+            );
         }
     }
     Ok(decode(&ct, &body))

@@ -3,6 +3,7 @@ use crate::config::Config;
 use crate::http::{Fast, Net, Probe, safe};
 use crate::patterns::Matcher;
 use crate::portal::Block;
+use crate::trf;
 use anyhow::Result;
 use tracing::info;
 
@@ -24,7 +25,15 @@ pub async fn connect(cfg: &Config) -> Result<Outcome> {
         Probe::Online => return Ok(Outcome::AlreadyOnline),
         Probe::Captive(p) => p,
     };
-    info!("обнаружен портал {}", safe(&page.url));
+    info!(
+        "{}",
+        trf!(
+            "portal found: {}",
+            "обнаружен портал {}",
+            "portal găsit: {}",
+            safe(&page.url)
+        )
+    );
 
     let why = match net.run_fast(page, &m, cfg.http.max_steps).await {
         Fast::Online => return Ok(Outcome::Connected),
@@ -32,11 +41,20 @@ pub async fn connect(cfg: &Config) -> Result<Outcome> {
         Fast::NeedsBrowser(why) => why,
     };
     if !cfg.browser.enabled {
-        return Ok(Outcome::Failed(format!(
-            "{why}, а браузер отключён в конфиге"
+        return Ok(Outcome::Failed(trf!(
+            "{why}, and the browser is disabled in the config",
+            "{why}, а браузер отключён в конфиге",
+            "{why}, iar browserul este dezactivat în configurație"
         )));
     }
-    info!("быстрый режим не помог ({why}), перехожу к браузеру");
+    info!(
+        "{}",
+        trf!(
+            "fast mode did not help ({why}), switching to the browser",
+            "быстрый режим не помог ({why}), перехожу к браузеру",
+            "modul rapid nu a ajutat ({why}), trec la browser"
+        )
+    );
     Ok(match browser::run(cfg, &net, &m).await? {
         browser::Outcome::Online => Outcome::Connected,
         browser::Outcome::Blocked(b) => Outcome::Blocked(b),

@@ -1,12 +1,23 @@
 use anyhow::{Context, Result, bail};
-use captive_auto::{config::Config, engine, engine::Outcome, notify, ssid};
+use captive_auto::i18n::{self, Language, tr};
+use captive_auto::{config::Config, engine, engine::Outcome, notify, ssid, trf};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Mutex;
 use tracing::{error, info, warn};
 use tracing_subscriber::{fmt, fmt::time::ChronoLocal, prelude::*};
 
-const HELP: &str = "\
+const HELP_EN: &str = "\
+captive-auto: gets through free Wi-Fi pages on networks from the whitelist
+
+  captive-auto [run]     check the network and get through the portal
+  captive-auto status    show the network and whether it is allowed, sending nothing
+
+  --config <file>        config.toml next to the program by default
+
+Exit code: 0 online or the network is not in the whitelist, 1 error, 2 needs a human";
+
+const HELP_RU: &str = "\
 captive-auto: автоподтверждение бесплатных Wi-Fi из whitelist
 
   captive-auto [run]     проверить сеть и пройти портал
@@ -15,6 +26,20 @@ captive-auto: автоподтверждение бесплатных Wi-Fi из
   --config <файл>        по умолчанию config.toml рядом с программой
 
 Код выхода: 0 интернет есть или сеть не в whitelist, 1 ошибка, 2 нужен человек";
+
+const HELP_RO: &str = "\
+captive-auto: trece de paginile Wi-Fi gratuite în rețelele din whitelist
+
+  captive-auto [run]     verifică rețeaua și trece de portal
+  captive-auto status    arată rețeaua și dacă este permisă, fără să trimită nimic
+
+  --config <fișier>      implicit config.toml de lângă program
+
+Cod de ieșire: 0 există internet sau rețeaua nu este în whitelist, 1 eroare, 2 este nevoie de om";
+
+fn help() -> &'static str {
+    tr(HELP_EN, HELP_RU, HELP_RO)
+}
 
 enum Command {
     Run,
@@ -31,8 +56,24 @@ fn parse_args() -> Result<(Command, PathBuf)> {
             Some("run") => command = Command::Run,
             Some("status") => command = Command::Status,
             Some("help" | "-h" | "--help") => command = Command::Help,
-            Some("--config") => config = Some(args.next().context("после --config нужен путь")?),
-            _ => bail!("неизвестный аргумент {a:?}\n\n{HELP}"),
+            Some("--config") => {
+                config = Some(args.next().with_context(|| {
+                    tr(
+                        "--config needs a path",
+                        "после --config нужен путь",
+                        "--config are nevoie de o cale",
+                    )
+                })?)
+            }
+            _ => bail!(
+                "{}\n\n{}",
+                trf!(
+                    "unknown argument {a:?}",
+                    "неизвестный аргумент {a:?}",
+                    "argument necunoscut {a:?}"
+                ),
+                help()
+            ),
         }
     }
     let config = match config {
@@ -50,7 +91,14 @@ fn init_log(path: &Path) -> Result<()> {
         .create(true)
         .append(true)
         .open(path)
-        .with_context(|| format!("не удалось открыть лог {}", path.display()))?;
+        .with_context(|| {
+            trf!(
+                "cannot open the log {}",
+                "не удалось открыть лог {}",
+                "nu se poate deschide jurnalul {}",
+                path.display()
+            )
+        })?;
     let time = || ChronoLocal::new("%Y-%m-%d %H:%M:%S".into());
     // Чужие крейты только с предупреждений: chromiumoxide очень многословен.
     let filter = tracing_subscriber::filter::Targets::new()
@@ -76,16 +124,28 @@ fn init_log(path: &Path) -> Result<()> {
     Ok(())
 }
 
+fn no_wifi() -> &'static str {
+    tr(
+        "Wi-Fi is not connected",
+        "Wi-Fi не подключён",
+        "Wi-Fi nu este conectat",
+    )
+}
+
 async fn status(cfg: &Config) -> Result<ExitCode> {
     let ssids = ssid::current().await?;
     if ssids.is_empty() {
-        println!("Wi-Fi не подключён");
+        println!("{}", no_wifi());
     }
     for s in &ssids {
         let verdict = if cfg.whitelist.contains(s) {
-            "в whitelist"
+            tr("in the whitelist", "в whitelist", "în whitelist")
         } else {
-            "не в whitelist"
+            tr(
+                "not in the whitelist",
+                "не в whitelist",
+                "nu este în whitelist",
+            )
         };
         println!("{s}: {verdict}");
     }
@@ -97,12 +157,9 @@ async fn run(cfg: &Config, state: &Path) -> Result<ExitCode> {
     let name = ssids.join(", ");
     if !cfg.allows(&ssids) {
         info!(
-            "пропуск: {}",
-            if name.is_empty() {
-                "Wi-Fi не подключён"
-            } else {
-                &name
-            }
+            "{}: {}",
+            tr("skipped", "пропуск", "omis"),
+            if name.is_empty() { no_wifi() } else { &name }
         );
         return Ok(ExitCode::SUCCESS);
     }
@@ -113,23 +170,59 @@ async fn run(cfg: &Config, state: &Path) -> Result<ExitCode> {
     };
     let code = match engine::connect(cfg).await? {
         Outcome::AlreadyOnline => {
-            info!("{name}: интернет уже есть");
+            info!(
+                "{}",
+                trf!(
+                    "{name}: already online",
+                    "{name}: интернет уже есть",
+                    "{name}: există deja internet"
+                )
+            );
             let _ = std::fs::remove_file(state);
             0
         }
         Outcome::Connected => {
-            info!("{name}: портал пройден, интернет есть");
+            info!(
+                "{}",
+                trf!(
+                    "{name}: portal passed, online",
+                    "{name}: портал пройден, интернет есть",
+                    "{name}: portal trecut, există internet"
+                )
+            );
             let _ = std::fs::remove_file(state);
             0
         }
         Outcome::Blocked(b) => {
-            warn!("{name}: {b}, автоматически не прохожу");
-            alert(&format!("Войдите вручную: {b}"));
+            warn!(
+                "{}",
+                trf!(
+                    "{name}: {b}, not going through automatically",
+                    "{name}: {b}, автоматически не прохожу",
+                    "{name}: {b}, nu trec automat"
+                )
+            );
+            alert(&trf!(
+                "Sign in by hand: {b}",
+                "Войдите вручную: {b}",
+                "Conectați-vă manual: {b}"
+            ));
             2
         }
         Outcome::Failed(why) => {
-            error!("{name}: портал не пройден: {why}");
-            alert("Портал не удалось пройти автоматически, откройте его в браузере");
+            error!(
+                "{}",
+                trf!(
+                    "{name}: portal not passed: {why}",
+                    "{name}: портал не пройден: {why}",
+                    "{name}: portalul nu a fost trecut: {why}"
+                )
+            );
+            alert(tr(
+                "Could not get through the portal automatically, open it in a browser",
+                "Портал не удалось пройти автоматически, откройте его в браузере",
+                "Portalul nu a putut fi trecut automat, deschideți-l în browser",
+            ));
             1
         }
     };
@@ -137,12 +230,14 @@ async fn run(cfg: &Config, state: &Path) -> Result<ExitCode> {
 }
 
 async fn real_main() -> Result<ExitCode> {
+    i18n::set(Language::Auto);
     let (command, path) = parse_args()?;
     if let Command::Help = command {
-        println!("{HELP}");
+        println!("{}", help());
         return Ok(ExitCode::SUCCESS);
     }
     let cfg = Config::load(&path)?;
+    i18n::set(cfg.language);
     if let Command::Status = command {
         return status(&cfg).await;
     }

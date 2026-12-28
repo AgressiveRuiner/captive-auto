@@ -2,8 +2,10 @@
 
 use crate::config::Config;
 use crate::http::Net;
+use crate::i18n::tr;
 use crate::patterns::{Matcher, is_credential_hint};
 use crate::portal::{Block, CAPTCHA_SELECTOR};
+use crate::trf;
 use anyhow::{Context, Result, anyhow, bail};
 use chromiumoxide::browser::BrowserConfigBuilder;
 use chromiumoxide::{Browser, BrowserConfig, Page};
@@ -163,8 +165,22 @@ fn builder(exe: &Path, profile: &Path, headless: bool) -> BrowserConfigBuilder {
 }
 
 pub async fn run(cfg: &Config, net: &Net, m: &Matcher) -> Result<Outcome> {
-    let exe = find_executable(cfg).context("не найден Chrome, Edge или Chromium")?;
-    info!("запускаю браузер {}", exe.display());
+    let exe = find_executable(cfg).with_context(|| {
+        tr(
+            "Chrome, Edge or Chromium not found",
+            "не найден Chrome, Edge или Chromium",
+            "Chrome, Edge sau Chromium nu a fost găsit",
+        )
+    })?;
+    info!(
+        "{}",
+        trf!(
+            "starting the browser {}",
+            "запускаю браузер {}",
+            "pornesc browserul {}",
+            exe.display()
+        )
+    );
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
@@ -185,7 +201,12 @@ pub async fn run(cfg: &Config, net: &Net, m: &Matcher) -> Result<Outcome> {
     let result = match tokio::time::timeout(limit, drive(&browser, cfg, net, m)).await {
         Ok(r) => r,
         Err(_) => Ok(Outcome::Failed(
-            "браузер не справился за отведённое время".into(),
+            tr(
+                "the browser did not finish in time",
+                "браузер не справился за отведённое время",
+                "browserul nu a terminat la timp",
+            )
+            .into(),
         )),
     };
 
@@ -229,7 +250,14 @@ async fn drive(browser: &Browser, cfg: &Config, net: &Net, m: &Matcher) -> Resul
         if net.is_online().await {
             return Ok(Outcome::Online);
         }
-        bail!("страница портала не открылась: {e}");
+        bail!(
+            "{}",
+            trf!(
+                "the portal page did not open: {e}",
+                "страница портала не открылась: {e}",
+                "pagina portalului nu s-a deschis: {e}"
+            )
+        );
     }
 
     let mut clicks: HashMap<String, u32> = HashMap::new();
@@ -244,7 +272,14 @@ async fn drive(browser: &Browser, cfg: &Config, net: &Net, m: &Matcher) -> Resul
         let mut snap = match snapshot(&page).await {
             Ok(s) => s,
             Err(e) => {
-                warn!("страница ещё не готова: {e:#}");
+                warn!(
+                    "{}",
+                    trf!(
+                        "the page is not ready yet: {e:#}",
+                        "страница ещё не готова: {e:#}",
+                        "pagina nu este încă gata: {e:#}"
+                    )
+                );
                 idle += 1;
                 continue;
             }
@@ -255,7 +290,15 @@ async fn drive(browser: &Browser, cfg: &Config, net: &Net, m: &Matcher) -> Resul
         let toggles = snap.toggles(m);
         if !toggles.is_empty() && idle < 3 {
             for n in toggles {
-                info!("переключаю чекбокс: {:?}", snap.items[n].text);
+                info!(
+                    "{}",
+                    trf!(
+                        "switching the checkbox: {:?}",
+                        "переключаю чекбокс: {:?}",
+                        "comut caseta: {:?}",
+                        snap.items[n].text
+                    )
+                );
                 click(&page, n).await?;
             }
             // Галочка часто разблокирует кнопку.
@@ -271,7 +314,10 @@ async fn drive(browser: &Browser, cfg: &Config, net: &Net, m: &Matcher) -> Resul
         match snap.button(m, &clicks) {
             Some(n) => {
                 let item = &snap.items[n];
-                info!("нажимаю: {:?}", item.text);
+                info!(
+                    "{}",
+                    trf!("clicking: {:?}", "нажимаю: {:?}", "apăs: {:?}", item.text)
+                );
                 *clicks.entry(item.key()).or_default() += 1;
                 click(&page, n).await?;
                 idle = 0;
@@ -283,7 +329,12 @@ async fn drive(browser: &Browser, cfg: &Config, net: &Net, m: &Matcher) -> Resul
         }
     }
     Ok(Outcome::Failed(
-        "подходящая кнопка не найдена или не сработала".into(),
+        tr(
+            "no suitable button was found, or it did not work",
+            "подходящая кнопка не найдена или не сработала",
+            "nu s-a găsit un buton potrivit sau nu a funcționat",
+        )
+        .into(),
     ))
 }
 

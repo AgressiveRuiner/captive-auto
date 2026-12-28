@@ -1,0 +1,24 @@
+# Точные имена (SSID) сетей, где разрешено автоматическое подтверждение.
+# В любой другой сети программа ничего не отправляет.
+whitelist = []
+
+probe_url = "http://connectivitycheck.gstatic.com/generate_204"
+notifications = true
+# log_file = "captive-auto.log"   # по умолчанию рядом с этим файлом
+language = "auto"   # сообщения и лог: auto (как в системе), en, ru, ro
+
+[http]
+timeout_secs = 10
+max_steps = 5
+
+[browser]
+enabled = true
+headless = true
+timeout_secs = 60
+# executable = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+
+# Дополняет встроенный словарь; регистр и диакритика не важны.
+[patterns]
+accept = []   # кнопки и ссылки согласия и подключения
+terms = []    # текст рядом с галочкой условий
+deny = []     # кнопки, которые нельзя нажимать никогда

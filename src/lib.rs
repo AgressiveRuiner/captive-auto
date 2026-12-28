@@ -2,6 +2,7 @@ pub mod browser;
 pub mod config;
 pub mod engine;
 pub mod http;
+pub mod i18n;
 pub mod notify;
 pub mod patterns;
 pub mod portal;

@@ -53,7 +53,15 @@ pub async fn current() -> Result<Vec<String>> {
     let ssids = parse_netsh(&text);
     if ssids.is_empty() && !out.status.success() {
         // Например, Windows 11 требует разрешить доступ к местоположению.
-        anyhow::bail!("netsh не вернул сеть: {}", text.trim());
+        anyhow::bail!(
+            "{}",
+            crate::trf!(
+                "netsh returned no network: {}",
+                "netsh не вернул сеть: {}",
+                "netsh nu a returnat nicio rețea: {}",
+                text.trim()
+            )
+        );
     }
     Ok(ssids)
 }
@@ -75,14 +83,28 @@ pub async fn current() -> Result<Vec<String>> {
     }
     let summary = run("/usr/sbin/ipconfig", &["getsummary", &dev]).await?;
     if summary.contains("<redacted>") {
-        anyhow::bail!("macOS скрывает имя сети; один раз выполните: sudo ipconfig setverbose 1");
+        anyhow::bail!(
+            "{}",
+            crate::i18n::tr(
+                "macOS hides the network name; run once: sudo ipconfig setverbose 1",
+                "macOS скрывает имя сети; один раз выполните: sudo ipconfig setverbose 1",
+                "macOS ascunde numele rețelei; rulați o dată: sudo ipconfig setverbose 1"
+            )
+        );
     }
     Ok(parse_ipconfig_summary(&summary).into_iter().collect())
 }
 
 #[cfg(not(any(windows, target_os = "macos")))]
 pub async fn current() -> Result<Vec<String>> {
-    anyhow::bail!("поддерживаются только Windows и macOS")
+    anyhow::bail!(
+        "{}",
+        crate::i18n::tr(
+            "only Windows and macOS are supported",
+            "поддерживаются только Windows и macOS",
+            "sunt acceptate doar Windows și macOS"
+        )
+    )
 }
 
 #[cfg(test)]

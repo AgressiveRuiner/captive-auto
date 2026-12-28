@@ -1,3 +1,4 @@
+use crate::trf;
 use std::path::Path;
 use std::time::Duration;
 use tracing::warn;
@@ -14,7 +15,15 @@ pub fn should_notify(state: &Path, key: &str) -> bool {
         return false;
     }
     if let Err(e) = std::fs::write(state, key) {
-        warn!("не удалось записать {}: {e}", state.display());
+        warn!(
+            "{}",
+            trf!(
+                "cannot write {}: {e}",
+                "не удалось записать {}: {e}",
+                "nu se poate scrie {}: {e}",
+                state.display()
+            )
+        );
     }
     true
 }
@@ -26,7 +35,14 @@ pub fn show(title: &str, body: &str) {
         .body(body)
         .show();
     if let Err(e) = shown {
-        warn!("уведомление не показано: {e}");
+        warn!(
+            "{}",
+            trf!(
+                "notification not shown: {e}",
+                "уведомление не показано: {e}",
+                "notificarea nu a fost afișată: {e}"
+            )
+        );
     }
 }
 

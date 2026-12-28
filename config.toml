@@ -5,6 +5,7 @@ whitelist = []
 probe_url = "http://connectivitycheck.gstatic.com/generate_204"
 notifications = true
 # log_file = "captive-auto.log"   # next to this file by default
+language = "auto"   # messages and log: auto (same as the system), en, ru, ro
 
 [http]
 timeout_secs = 10

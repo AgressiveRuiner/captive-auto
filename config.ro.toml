@@ -1,0 +1,24 @@
+# Numele exacte (SSID) ale rețelelor în care confirmarea automată este permisă.
+# În orice altă rețea programul nu trimite nimic.
+whitelist = []
+
+probe_url = "http://connectivitycheck.gstatic.com/generate_204"
+notifications = true
+# log_file = "captive-auto.log"   # implicit lângă acest fișier
+language = "auto"   # mesaje și jurnal: auto (ca în sistem), en, ru, ro
+
+[http]
+timeout_secs = 10
+max_steps = 5
+
+[browser]
+enabled = true
+headless = true
+timeout_secs = 60
+# executable = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+
+# Completează dicționarul încorporat; majusculele și diacriticele nu contează.
+[patterns]
+accept = []   # butoane și linkuri de acceptare și conectare
+terms = []    # textul de lângă caseta cu condițiile
+deny = []     # butoane care nu trebuie apăsate niciodată

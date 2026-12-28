@@ -1,11 +1,13 @@
 ![captive-auto](assets/banner.svg)
 
+**English** · [Русский](README.ru.md) · [Română](README.ro.md)
+
 [![CI](https://github.com/AgressiveRuiner/captive-auto/actions/workflows/ci.yml/badge.svg)](https://github.com/AgressiveRuiner/captive-auto/actions/workflows/ci.yml)
 
 Free Wi-Fi in hotels and cafes often opens only after a page with an "I accept the terms" checkbox and a "Connect" button. `captive-auto` gets through that page for you, but only on networks you have allowed.
 
 - **Your list only.** On a network outside `whitelist` the program does not send a single request.
-- **14 languages.** English, Russian, German, French, Spanish, Portuguese, Italian, Romanian, Ukrainian, Polish, Turkish, Chinese, Japanese and Korean. You can add your own phrases in the config.
+- **Portals in 14 languages.** English, Russian, German, French, Spanish, Portuguese, Italian, Romanian, Ukrainian, Polish, Turkish, Chinese, Japanese and Korean. You can add your own phrases in the config.
 - **No browser at first.** Chrome, Edge or Chromium starts only when the portal cannot be passed without it, for example when it relies on JavaScript.
 - **No unwanted clicks.** Payment, refusal, sign-up and social login buttons are skipped, and newsletter checkboxes stay unticked.
 - **No bypassing captchas or passwords.** The program logs the problem and shows a notification; the rest is up to you.
@@ -58,7 +60,7 @@ The name must match exactly, including case. `captive-auto status` shows the cur
 | `1` | error |
 | `2` | needs a human: captcha or login fields |
 
-Program messages and logs are in Russian.
+Messages and the log are in English, Russian or Romanian: the language of the system, or the one set in `language`.
 
 The program checks once and exits, so a scheduler has to run it regularly. Example for Windows, every 10 minutes and without a window:
 
@@ -75,6 +77,7 @@ Settings live in [`config.toml`](config.toml); only `whitelist` is required. The
 | `whitelist` | `[]` | allowed networks |
 | `notifications` | `true` | notifications, at most once every 12 hours for the same problem |
 | `log_file` | `captive-auto.log` | log file, next to the config by default |
+| `language` | `auto` | messages and log: `auto`, `en`, `ru` or `ro` |
 | `http.max_steps` | `5` | how many portal pages to go through in a row |
 | `browser.enabled` | `true` | allow starting a browser |
 | `browser.headless` | `true` | `false` shows the browser window, useful for debugging |

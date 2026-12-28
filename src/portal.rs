@@ -1,5 +1,6 @@
 //! Разбор HTML страницы портала: что на ней нажать, без сети и без браузера.
 
+use crate::i18n::tr;
 use crate::patterns::{Matcher, is_credential_hint};
 use regex::Regex;
 use scraper::{ElementRef, Html, Node, Selector};
@@ -24,8 +25,16 @@ pub enum Block {
 impl fmt::Display for Block {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::Captcha => "на странице капча",
-            Self::Credentials => "портал просит логин, пароль или другие личные данные",
+            Self::Captcha => tr(
+                "the page has a captcha",
+                "на странице капча",
+                "pagina conține un captcha",
+            ),
+            Self::Credentials => tr(
+                "the portal asks for a login, password or other personal data",
+                "портал просит логин, пароль или другие личные данные",
+                "portalul cere un nume de utilizator, o parolă sau alte date personale",
+            ),
         })
     }
 }
@@ -389,7 +398,11 @@ pub fn analyze(page: &Url, html: &str, m: &Matcher) -> Step {
     if let Some((f, s)) = pick {
         return match build(&doc, &base, f, s, m) {
             Some(sub) => Step::Submit(sub),
-            None => Step::NeedsBrowser("форму нельзя отправить без браузера"),
+            None => Step::NeedsBrowser(tr(
+                "the form cannot be sent without a browser",
+                "форму нельзя отправить без браузера",
+                "formularul nu poate fi trimis fără browser",
+            )),
         };
     }
 
@@ -408,7 +421,11 @@ pub fn analyze(page: &Url, html: &str, m: &Matcher) -> Step {
         .reduce(|a, b| if b.0 > a.0 { b } else { a });
     match link {
         Some((_, url)) => Step::Follow(url),
-        None => Step::NeedsBrowser("в HTML нет подходящей формы или ссылки"),
+        None => Step::NeedsBrowser(tr(
+            "the HTML has no suitable form or link",
+            "в HTML нет подходящей формы или ссылки",
+            "HTML-ul nu conține un formular sau un link potrivit",
+        )),
     }
 }
 
