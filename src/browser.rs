@@ -10,6 +10,7 @@ use futures::StreamExt;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 use tokio::time::sleep;
 use tracing::{info, warn};
@@ -150,7 +151,11 @@ pub async fn run(cfg: &Config, net: &Net, m: &Matcher) -> Result<Outcome> {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)?
         .as_nanos();
-    let profile = std::env::temp_dir().join(format!("captive-auto-{}-{nanos}", std::process::id()));
+    // На macOS часы идут с шагом в микросекунду, одного времени для уникальности мало.
+    static RUN: AtomicU32 = AtomicU32::new(0);
+    let run = RUN.fetch_add(1, Ordering::Relaxed);
+    let profile =
+        std::env::temp_dir().join(format!("captive-auto-{}-{nanos}-{run}", std::process::id()));
 
     let mut b = BrowserConfig::builder()
         .chrome_executable(exe)
