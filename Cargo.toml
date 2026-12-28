@@ -5,7 +5,7 @@ edition = "2024"
 license = "MIT"
 repository = "https://github.com/AgressiveRuiner/captive-auto"
 publish = false
-description = "Автоподтверждение бесплатных Wi-Fi порталов для сетей из whitelist"
+description = "Automatically gets through free Wi-Fi login pages on networks you allow"
 
 [dependencies]
 anyhow = "1"

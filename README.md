@@ -2,33 +2,33 @@
 
 [![CI](https://github.com/AgressiveRuiner/captive-auto/actions/workflows/ci.yml/badge.svg)](https://github.com/AgressiveRuiner/captive-auto/actions/workflows/ci.yml)
 
-В отелях и кафе бесплатный Wi-Fi часто открывается только после страницы с галочкой «согласен с условиями» и кнопкой «Подключиться». `captive-auto` проходит такую страницу сам, но только в сетях, которые вы разрешили.
+Free Wi-Fi in hotels and cafes often opens only after a page with an "I accept the terms" checkbox and a "Connect" button. `captive-auto` gets through that page for you, but only on networks you have allowed.
 
-- **Только ваш список.** В сети не из `whitelist` программа не отправляет ни одного запроса.
-- **14 языков.** Русский, английский, немецкий, французский, испанский, португальский, итальянский, румынский, украинский, польский, турецкий, китайский, японский, корейский. Свои фразы добавляются в конфиг.
-- **Сначала без браузера.** Chrome, Edge или Chromium запускается, только если портал работает на JavaScript.
-- **Лишнего не нажимает.** Кнопки оплаты, отказа, регистрации и входа через соцсети пропускаются, галочки рассылок не ставятся.
-- **Капчу и пароли не обходит.** Пишет в лог и показывает уведомление, дальше решаете вы.
+- **Your list only.** On a network outside `whitelist` the program does not send a single request.
+- **14 languages.** English, Russian, German, French, Spanish, Portuguese, Italian, Romanian, Ukrainian, Polish, Turkish, Chinese, Japanese and Korean. You can add your own phrases in the config.
+- **No browser at first.** Chrome, Edge or Chromium starts only when the portal cannot be passed without it, for example when it relies on JavaScript.
+- **No unwanted clicks.** Payment, refusal, sign-up and social login buttons are skipped, and newsletter checkboxes stay unticked.
+- **No bypassing captchas or passwords.** The program logs the problem and shows a notification; the rest is up to you.
 
-## Как это работает
+## How it works
 
 ```mermaid
 flowchart TD
-    A[Запуск] --> B{Сеть в whitelist?}
-    B -- нет --> Z[Выход, ничего не отправлено]
-    B -- да --> C{Интернет уже есть?}
-    C -- да --> Y[Готово]
-    C -- нет, портал --> D[Быстрый режим: разбор HTML и отправка формы]
-    D -- прошёл --> Y
-    D -- нужен JavaScript --> E[Скрытый браузер с временным профилем]
-    E -- прошёл --> Y
-    D -- капча или поля входа --> F[Лог и уведомление]
-    E -- капча или поля входа --> F
+    A[Start] --> B{Network in whitelist?}
+    B -- no --> Z[Exit, nothing sent]
+    B -- yes --> C{Already online?}
+    C -- yes --> Y[Done]
+    C -- no, portal found --> D[Fast mode: parse the HTML and submit the form]
+    D -- passed --> Y
+    D -- not enough --> E[Hidden browser with a temporary profile]
+    E -- passed --> Y
+    D -- captcha or login fields --> F[Log and notification]
+    E -- captcha or login fields --> F
 ```
 
-## Установка
+## Installation
 
-Нужен [Rust](https://rustup.rs) (на Windows вместе с Visual Studio Build Tools).
+You need [Rust](https://rustup.rs) (on Windows, together with Visual Studio Build Tools).
 
 ```sh
 git clone https://github.com/AgressiveRuiner/captive-auto.git
@@ -36,66 +36,68 @@ cd captive-auto
 cargo build --release
 ```
 
-Положите `target/release/captive-auto` (на Windows `captive-auto.exe`) и `config.toml` в одну папку и впишите свои сети:
+Put `target/release/captive-auto` (`captive-auto.exe` on Windows) and `config.toml` in the same folder and add your networks:
 
 ```toml
 whitelist = ["Hotel Guest", "Cafe"]
 ```
 
-Имя должно совпадать точно, включая регистр. Узнать его поможет `captive-auto status`.
+The name must match exactly, including case. `captive-auto status` shows the current one.
 
-## Использование
+## Usage
 
-| Команда | Что делает |
+| Command | What it does |
 | --- | --- |
-| `captive-auto` | проверяет сеть и проходит портал |
-| `captive-auto status` | показывает текущую сеть и разрешена ли она, ничего не отправляя |
-| `captive-auto --config <файл>` | берёт конфиг из другого места |
+| `captive-auto` | checks the network and gets through the portal |
+| `captive-auto status` | shows the current network and whether it is allowed, without sending anything |
+| `captive-auto --config <file>` | uses a config from another location |
 
-| Код выхода | Значение |
+| Exit code | Meaning |
 | --- | --- |
-| `0` | интернет есть, либо сеть не в списке |
-| `1` | ошибка |
-| `2` | нужен человек: капча или поля входа |
+| `0` | online, or the network is not on the list |
+| `1` | error |
+| `2` | needs a human: captcha or login fields |
 
-Программа делает одну проверку и завершается, поэтому для автозапуска её вызывает планировщик. Пример для Windows, раз в 10 минут и без окна:
+Program messages and logs are in Russian.
+
+The program checks once and exits, so a scheduler has to run it regularly. Example for Windows, every 10 minutes and without a window:
 
 ```powershell
 schtasks /Create /TN captive-auto /SC MINUTE /MO 10 /TR "conhost.exe --headless C:\captive-auto\captive-auto.exe"
 ```
 
-## Настройки
+## Settings
 
-Все параметры лежат в [`config.toml`](config.toml), обязателен только `whitelist`.
+Settings live in [`config.toml`](config.toml); only `whitelist` is required. The main ones:
 
-| Параметр | По умолчанию | Назначение |
+| Setting | Default | Purpose |
 | --- | --- | --- |
-| `whitelist` | `[]` | разрешённые сети |
-| `notifications` | `true` | уведомления, об одной проблеме не чаще раза в 12 часов |
-| `log_file` | `captive-auto.log` | лог, по умолчанию рядом с конфигом |
-| `http.max_steps` | `5` | сколько страниц портала пройти подряд |
-| `browser.enabled` | `true` | разрешить запуск браузера |
-| `browser.headless` | `true` | `false` покажет окно браузера, удобно для отладки |
-| `patterns.accept` | `[]` | свои надписи для кнопок согласия |
-| `patterns.terms` | `[]` | свои тексты у галочки условий |
-| `patterns.deny` | `[]` | кнопки, которые нельзя нажимать никогда |
+| `whitelist` | `[]` | allowed networks |
+| `notifications` | `true` | notifications, at most once every 12 hours for the same problem |
+| `log_file` | `captive-auto.log` | log file, next to the config by default |
+| `http.max_steps` | `5` | how many portal pages to go through in a row |
+| `browser.enabled` | `true` | allow starting a browser |
+| `browser.headless` | `true` | `false` shows the browser window, useful for debugging |
+| `patterns.accept` | `[]` | your own labels for accept buttons |
+| `patterns.terms` | `[]` | your own text for the terms checkbox |
+| `patterns.deny` | `[]` | buttons that must never be clicked |
 
-## Приватность
+## Privacy
 
-- Программа обращается только к проверочному адресу `probe_url` и к самому порталу.
-- Адреса пишутся в лог без параметров: порталы передают в них MAC-адрес и токены.
-- Браузер работает с пустым временным профилем, ваши cookie и пароли ему недоступны.
+- The program itself contacts only the `probe_url` check address and the portal.
+- URLs are logged without their parameters, because portals put MAC addresses and tokens there.
+- The browser runs with an empty temporary profile and has no access to your cookies or passwords.
 
-Включая сеть в список, вы заранее соглашаетесь с условиями её портала.
+By adding a network to the list, you agree to its portal's terms in advance.
 
-## Состояние проекта
+## Project status
 
-Проверено на Windows 11 с тестовыми порталами, включая портал на JavaScript в настоящем Chrome. На порталах реальных заведений и на настоящем Mac программа пока не проверялась. Linux не поддерживается.
+Tested on Windows 11 against test portals, including a JavaScript portal in real Chrome. It has not yet been tried on real venue portals or on a physical Mac. Linux is not supported.
 
 ```sh
-cargo test    # нужен установленный Chrome или Edge
+cargo test    # requires Chrome or Edge
 ```
 
-## Лицензия
+## License
 
 [MIT](LICENSE)

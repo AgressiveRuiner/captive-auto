@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="captive-auto: Wi-Fi портал подтверждается сам">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="captive-auto: gets you through Wi-Fi login pages">
   <rect width="1200" height="320" rx="20" fill="#10231f"/>
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif">
     <text x="72" y="150" font-size="76" font-weight="700" fill="#f3f7f2">captive-auto</text>
-    <text x="75" y="206" font-size="28" fill="#a9c4b8">Нажимает «Подключиться» на Wi-Fi портале за вас</text>
+    <text x="75" y="206" font-size="28" fill="#a9c4b8">Clicks “Connect” on Wi-Fi login pages for you</text>
   </g>
   <g fill="none" stroke="#5fe0a8" stroke-width="18" stroke-linecap="round">
     <path d="M880 132a150 150 0 0 1 212 0" opacity=".4"/>
