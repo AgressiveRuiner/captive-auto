@@ -92,7 +92,7 @@ By adding a network to the list, you agree to its portal's terms in advance.
 
 ## Project status
 
-Tested on Windows 11 against test portals, including a JavaScript portal in real Chrome. It has not yet been tried on real venue portals or on a physical Mac. Linux is not supported.
+Tested on Windows 11 against test portals, including a JavaScript portal in real Chrome. It has also passed a real hotel portal that needed the browser mode. It has not yet been tried on a physical Mac. Linux is not supported.
 
 ```sh
 cargo test    # requires Chrome or Edge
